@@ -37,4 +37,32 @@ test('actual pilot controls pause on blur, keep settings, and record a finished 
  for(let i=0;i<5;i++)tick();assert.equal(writeCount,2);
  click('engage');tick();assert.equal(el('overlay').hidden,true);
  for(let i=0;i<10;i++)tick();assert.match(el('status').textContent,/ROUND 1/);
+
+ // Explore unmuted startup separately from the initial muted match.
+ const tones=[];
+ let created=0;
+ globalThis.AudioContext=class {
+  currentTime=0;destination={};
+  constructor(){created++}
+  resume(){return Promise.resolve()}
+  createOscillator(){
+   const tone={type:'',frequency:{setValueAtTime(value){tone.frequencyHz=value},exponentialRampToValueAtTime(){}},
+    connect(gain){return gain},start(){tones.push({type:tone.type,frequencyHz:tone.frequencyHz})},stop(){}};
+   return tone;
+  }
+  createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}
+ };
+ click('sound');assert.equal(JSON.parse(saved).muted,false);
+ handlers.get('keydown')({code:'KeyJ',target:new HTMLButtonElement(),repeat:false,
+  preventDefault(){assert.fail('focused button owns its keyboard input')}});
+ handlers.get('keydown')({code:'KeyQ',repeat:false,
+  preventDefault(){assert.fail('unbound key must not be intercepted')}});
+ click('pause');click('engage');
+ assert.equal(el('overlay').hidden,true);
+ // A second full match permits a new launch cue, without making sound a prerequisite for play.
+ for(let i=0;i<1500&&!el('engage').textContent.includes('REMATCH');i++)tick();
+ click('engage');
+ assert.ok(tones.some(tone=>tone.type==='sawtooth'&&tone.frequencyHz===220));
+ assert.equal(created,1);
+
 });

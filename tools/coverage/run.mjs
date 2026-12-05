@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { registerHooks, stripTypeScriptTypes } from 'node:module';
 import { createInstrumenter } from 'istanbul-lib-instrument';
@@ -61,7 +60,7 @@ if (out) {
   try {
     const tests = ['tests/engine.test.ts', 'tests/coverage/hud.test.mjs', 'tests/coverage/entry.test.mjs'];
     for (const test of tests) fs.accessSync(new URL(test, root), fs.constants.R_OK);
-    const run = spawnSync(process.execPath, ['--import', fileURLToPath(import.meta.url), '--test', ...tests],
+    const run = spawnSync(process.execPath, ['--import', import.meta.url, '--test', ...tests],
       { cwd: root, stdio: 'inherit', env: { ...process.env, RIVET_CIRCUIT_COVERAGE_DIR: dir } });
     if (run.error) throw run.error;
     if (run.status !== 0) throw new Error('Rivet Circuit tests failed.');

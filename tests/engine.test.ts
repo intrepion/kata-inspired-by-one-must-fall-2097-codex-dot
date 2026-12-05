@@ -298,3 +298,36 @@ test("unguarded crouch is vulnerable to a standing mid strike", () => {
   ticks(g, 8, neutral(), input({ down: true }));
   assert.equal(g.fighters[1].hp, 93);
 });
+
+test("malformed records never become pilot counters or audio preferences", () => {
+  const defaults = { version: 1, wins: 0, losses: 0, muted: false };
+  const plausible = { version: 1, wins: 7, losses: 3, muted: true };
+  const invalid: [string, unknown][] = [
+    ["null", null],
+    ["numeric primitive", 7],
+    ["array", [1, 7, 3, true]],
+    ["old format", { ...plausible, version: 0 }],
+    ["missing win count", { version: 1, losses: 3, muted: true }],
+    ["missing loss count", { version: 1, wins: 7, muted: true }],
+    ["missing sound preference", { version: 1, wins: 7, losses: 3 }],
+    ["text wins", { ...plausible, wins: "7" }],
+    ["fractional wins", { ...plausible, wins: 7.1 }],
+    ["negative wins", { ...plausible, wins: -7 }],
+    ["text losses", { ...plausible, losses: "3" }],
+    ["unsafe integer losses", { ...plausible, losses: Number.MAX_SAFE_INTEGER + 1 }],
+    ["negative losses", { ...plausible, losses: -3 }],
+    ["string sound preference", { ...plausible, muted: "false" }],
+  ];
+  for (const [name, payload] of invalid) {
+    const store: Store = {
+      getItem(key) {
+        assert.equal(key, KEY);
+        return JSON.stringify(payload);
+      },
+      setItem() {
+        assert.fail("loading must not rewrite the player's save");
+      },
+    };
+    assert.deepEqual(load(store), defaults, name);
+  }
+});
