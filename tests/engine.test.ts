@@ -331,3 +331,52 @@ test("malformed records never become pilot counters or audio preferences", () =>
     assert.deepEqual(load(store), defaults, name);
   }
 });
+
+test("air kick, crouching jab, and retreating hook follow the pilot input", () => {
+  const air = fight();
+  step(air, input({ up: true, kick: true }));
+  assert.equal(air.fighters[0].attack, "airKick");
+  assert.ok(air.fighters[0].y > 0);
+
+  const low = fight();
+  step(low, input({ down: true, punch: true }));
+  assert.equal(low.fighters[0].attack, "lowJab");
+  assert.equal(low.fighters[0].crouch, true);
+
+  const retreat = fight();
+  step(retreat, input({ x: -1, punch: true }));
+  assert.equal(retreat.fighters[0].attack, "hook");
+  assert.ok(retreat.fighters[0].x < 330);
+});
+
+test("crossed fighters separate in their new order and the AI turns toward its rival", () => {
+  const g = fight();
+  const [pilot, rival] = g.fighters;
+  pilot.x = 502;
+  rival.x = 492;
+  step(g);
+  assert.equal(pilot.x - rival.x, 67);
+  assert.equal(pilot.facing, -1);
+  assert.equal(rival.facing, 1);
+  pilot.x = 800;
+  assert.equal(aiInput(g).x, 1);
+});
+
+test("stunned AI mashes in distinct beats and clears its stun sooner", () => {
+  const g = fight();
+  const rival = g.fighters[1];
+  rival.state = "stun";
+  rival.stability = 0;
+  rival.timer = 20;
+  g.tick = 95;
+  g.ai = true;
+  step(g);
+  assert.equal(rival.timer, 13);
+  for (let n = 0; n < 4; n++) step(g);
+  assert.equal(rival.timer, 9);
+  assert.equal(aiInput(g).punch, false);
+  for (let n = 0; n < 5; n++) step(g);
+  assert.equal(rival.state, "attack");
+  assert.equal(rival.attack, "jab");
+  assert.equal(rival.stability, 100);
+});
